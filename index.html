@@ -1,0 +1,1659 @@
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>التنفس عند الإنسان 3D - الثالثة إعدادي (المقرر المغربي)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            font-family: 'Cairo', sans-serif;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            color: #f8fafc;
+        }
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        .label-3d {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: auto;
+            transition: transform 0.15s ease, background-color 0.2s;
+            z-index: 10;
+            white-space: nowrap;
+        }
+        .label-3d:hover {
+            transform: translate(-50%, -50%) scale(1.08);
+            z-index: 20;
+        }
+        .pulse-ring {
+            animation: pulseRing 2s infinite;
+        }
+        @keyframes pulseRing {
+            0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+        }
+        .pulse-emerald {
+            animation: pulseEmerald 2s infinite;
+        }
+        @keyframes pulseEmerald {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.5);
+            border-radius: 8px;
+        }
+        .chem-eq {
+            direction: ltr;
+            display: inline-block;
+            font-family: 'Cairo', monospace;
+            font-weight: 700;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-45px) scale(1.2); }
+        }
+        .floating-feedback {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUp 1.2s ease-out forwards;
+            z-index: 60;
+            font-weight: 800;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D Projected HTML Labels Container -->
+    <div id="labels-container" class="absolute inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- Floating Feedback Container -->
+    <div id="feedback-container" class="absolute inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+    <!-- Top Navigation & Score HUD -->
+    <header id="hud-header" class="hidden absolute top-0 inset-x-0 z-30 p-2 sm:p-4 pointer-events-none">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <!-- Stage Indicator -->
+            <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-3 pointer-events-auto">
+                <div class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300 font-black text-lg" id="stage-number">1</div>
+                <div>
+                    <div class="text-[11px] text-sky-300 font-semibold">علوم الحياة والأرض - الثالثة إعدادي</div>
+                    <div class="text-xs sm:text-sm font-bold text-white" id="stage-title">بنية الجهاز التنفسي</div>
+                </div>
+            </div>
+
+            <!-- Progress Steps -->
+            <div class="hidden md:flex glass-panel rounded-2xl px-4 py-2 items-center gap-2 pointer-events-auto">
+                <span id="step-dot-1" class="w-3 h-3 rounded-full bg-sky-400"></span>
+                <span class="w-5 h-0.5 bg-slate-700"></span>
+                <span id="step-dot-2" class="w-3 h-3 rounded-full bg-slate-600"></span>
+                <span class="w-5 h-0.5 bg-slate-700"></span>
+                <span id="step-dot-3" class="w-3 h-3 rounded-full bg-slate-600"></span>
+                <span class="w-5 h-0.5 bg-slate-700"></span>
+                <span id="step-dot-4" class="w-3 h-3 rounded-full bg-slate-600"></span>
+            </div>
+
+            <!-- Score (/20) & Utilities -->
+            <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2 sm:gap-3 pointer-events-auto">
+                <div class="text-right">
+                    <div class="text-[10px] text-amber-300 font-bold">النقطة المحصلة</div>
+                    <div class="text-sm sm:text-base font-black text-white"><span id="score-val" class="text-emerald-400">0</span> / 20</div>
+                </div>
+                <div class="h-7 w-px bg-slate-700"></div>
+                <button onclick="toggleSummaryModal()" title="ملخص الدرس" class="px-2.5 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-200 text-xs font-bold transition">
+                    📖 الملخص
+                </button>
+                <button id="sound-btn" onclick="toggleSound()" title="الصوت" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex items-center justify-center text-sm transition">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 3D Camera Hint -->
+    <div id="camera-hint" class="hidden absolute top-20 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+        <div class="bg-slate-900/70 backdrop-blur px-3 py-1 rounded-full border border-slate-700/70 text-[11px] text-slate-300 flex items-center gap-1.5">
+            <span>🔄</span> اسحب لتدوير المجسم ثلاثي الأبعاد • قرّب للتكبير
+        </div>
+    </div>
+
+    <!-- Bottom Interactive Lesson / Mission Panel -->
+    <main id="mission-panel" class="hidden absolute bottom-0 inset-x-0 z-30 p-2 sm:p-4 pointer-events-none">
+        <div class="max-w-4xl mx-auto glass-panel rounded-2xl p-3 sm:p-4 pointer-events-auto transition-all duration-300">
+            <div id="mission-content"></div>
+        </div>
+    </main>
+
+    <!-- START SCREEN -->
+    <section id="start-screen" class="absolute inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="max-w-xl w-full glass-panel rounded-3xl p-6 sm:p-8 text-center border-sky-400/30 relative overflow-hidden">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold mb-3">
+                🇲🇦 المقرر المغربي • السنة الثالثة إعدادي (SVT)
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-l from-sky-300 via-cyan-200 to-emerald-300 mb-3 leading-tight">
+                رحلة الأكسجين 3D: وظيفة التنفس
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm leading-relaxed mb-5">
+                درس تفاعلي ثلاثي الأبعاد يأخذك من <strong>المسالك التنفسية والأسناخ الرئوية</strong> إلى أعماق <strong>الخلية الحية</strong> لاكتشاف آليات التبادلات الغازية التنفسية، إنتاج الطاقة، ووقاية الجهاز التنفسي، متبوعاً بفروض تقييمية منقطة على 20!
+            </p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6 text-right">
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-2.5">
+                    <div class="text-lg mb-1">🫁</div>
+                    <div class="text-xs font-bold text-sky-300">المحطة 1</div>
+                    <div class="text-[11px] text-slate-400">تشريح الجهاز التنفسي 3D</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-2.5">
+                    <div class="text-lg mb-1">🫧</div>
+                    <div class="text-xs font-bold text-rose-300">المحطة 2</div>
+                    <div class="text-[11px] text-slate-400">التبادلات بالسنخ الرئوي</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-2.5">
+                    <div class="text-lg mb-1">⚡</div>
+                    <div class="text-xs font-bold text-amber-300">المحطة 3</div>
+                    <div class="text-[11px] text-slate-400">التنفس الخلوي والطاقة</div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-2.5">
+                    <div class="text-lg mb-1">🛡️</div>
+                    <div class="text-xs font-bold text-emerald-300">المحطة 4</div>
+                    <div class="text-[11px] text-slate-400">وقاية الرئة والفرض المحروس</div>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-l from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-black text-base sm:text-lg shadow-lg shadow-sky-500/25 transition transform hover:scale-105 pulse-ring">
+                🚀 ابدأ الدرس واللعبة التفاعلية
+            </button>
+        </div>
+    </section>
+
+    <!-- QUIZ MODAL (Checkpoints & Final Exam) -->
+    <section id="quiz-modal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/70 backdrop-blur-sm">
+        <div class="max-w-2xl w-full glass-panel rounded-3xl p-5 sm:p-7 border-sky-400/40 max-h-[92dvh] overflow-y-auto custom-scroll">
+            <div class="flex items-center justify-between mb-3">
+                <span id="quiz-badge" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold">اختبار مرحلي</span>
+                <span id="quiz-counter" class="text-xs font-bold text-slate-400">السؤال 1 / 2</span>
+            </div>
+            <h2 id="quiz-question" class="text-base sm:text-lg font-extrabold text-white mb-4 leading-relaxed"></h2>
+            <div id="quiz-doc" class="hidden mb-4 p-3 rounded-xl bg-slate-900/90 border border-slate-700 text-xs text-slate-200"></div>
+            <div id="quiz-options" class="space-y-2.5 mb-4"></div>
+            <div id="quiz-explanation" class="hidden p-3.5 rounded-xl text-xs sm:text-sm leading-relaxed mb-4"></div>
+            <div class="flex justify-end">
+                <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="hidden px-6 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition">
+                    السؤال التالي ⬅️
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- SUMMARY / CHEAT SHEET MODAL -->
+    <section id="summary-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-md">
+        <div class="max-w-3xl w-full glass-panel rounded-3xl p-5 sm:p-7 max-h-[90dvh] overflow-y-auto custom-scroll">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <h2 class="text-lg sm:text-xl font-black text-sky-300">📘 الملخص الشامل لدرس التنفس (الثالثة إعدادي)</h2>
+                <button onclick="toggleSummaryModal()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-500/30 text-slate-300 font-bold">✕</button>
+            </div>
+            <div class="space-y-4 text-xs sm:text-sm leading-relaxed text-slate-200">
+                <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-sky-500/30">
+                    <h3 class="font-bold text-sky-400 mb-1">1. المسالك التنفسية وبنية الرئة:</h3>
+                    <p>يمر هواء الشهيق عبر الأنف/الفم ← البلعوم ← الحنجرة ← <strong>الرغامي</strong> ← <strong>القصبتين الهوائيتين</strong> ← <strong>القصيبات</strong> ليصل إلى <strong>الأكياس السنخية</strong> المكونة من ملايين <strong>الأسناخ الرئوية</strong> المحاطة بشبكة كثيفة من الشعيرات الدموية (مساحة تبادل واسعة وجدار رقيق جداً).</p>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-rose-500/30">
+                    <h3 class="font-bold text-rose-400 mb-1">2. التبادلات الغازية على مستوى الأسناخ الرئوية:</h3>
+                    <p>تتم التبادلات الغازية وفق <strong>مبدأ انتشار الغازات</strong> (من الحيز ذي الضغط الجزيئي المرتفع إلى الحيز ذي الضغط الجزيئي المنخفض):</p>
+                    <ul class="list-disc pr-5 mt-1 space-y-1">
+                        <li>ينتقل <span class="chem-eq text-sky-300">O₂</span> من الهواء السنخي (<span class="chem-eq">PO₂ = 13.3 kPa</span>) إلى الدم الداخل (<span class="chem-eq">PO₂ = 5.3 kPa</span>).</li>
+                        <li>ينتقل <span class="chem-eq text-purple-300">CO₂</span> من الدم الداخل (<span class="chem-eq">PCO₂ = 6.1 kPa</span>) إلى الهواء السنخي (<span class="chem-eq">PCO₂ = 5.3 kPa</span>) ليُطرح في الزفير.</li>
+                        <li>ينقل الكريات الحمراء الأكسجين بواسطة <strong>الخضاب الدموي (Hb)</strong>: <span class="chem-eq text-rose-300 bg-slate-800 px-2 py-0.5 rounded">Hb + O₂ ⇌ HbO₂</span> (خضاب أكسجيني ذو لون أحمر قانٍ).</li>
+                    </ul>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-amber-500/30">
+                    <h3 class="font-bold text-amber-400 mb-1">3. التنفس الخلوي وإنتاج الطاقة:</h3>
+                    <p>تأخذ الخلايا الحية <span class="chem-eq text-sky-300">O₂</span> ومواد القيت (خاصة <strong>الكليكوز</strong>) من الدم واللمف، وتقوم بأكسدتها على مستوى <strong>الميتوكوندريات</strong> لتحرير الطاقة اللازمة لنشاطها، مع طرح <span class="chem-eq text-purple-300">CO₂</span> والماء كفضلات:</p>
+                    <div class="mt-2 p-2 bg-slate-950 rounded-xl text-center text-emerald-300">
+                        <span class="chem-eq">C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + Energy (طاقة)</span>
+                    </div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-slate-900/80 border border-emerald-500/30">
+                    <h3 class="font-bold text-emerald-400 mb-1">4. وقاية الجهاز التنفسي:</h3>
+                    <p>يتعرض الجهاز التنفسي لأخطار عديدة كالتدخين (القطران المسبب للسرطان، النيكوتين، أحادي أكسيد الكربون <span class="chem-eq">CO</span> المسبب للاختناق)، التلوث، والعدوى الجرثومية مثل <strong>داء السل</strong> (تسببه عصية كوخ BK ونقي أنفسنا منه بتلقيح BCG وتهوية المساكن).</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FINAL CERTIFICATE / RESULTS MODAL -->
+    <section id="result-screen" class="hidden absolute inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="max-w-xl w-full glass-panel rounded-3xl p-6 sm:p-8 text-center border-emerald-400/40 max-h-[92dvh] overflow-y-auto custom-scroll">
+            <div class="text-5xl mb-2" id="result-emoji">🏆</div>
+            <div class="inline-block px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold mb-2">
+                شهادة إتمام درس التنفس - الثالثة إعدادي
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white mb-2" id="result-mention">ميزة حسن جداً!</h2>
+            <div class="my-4 p-4 rounded-2xl bg-slate-900/90 border border-slate-700 inline-block min-w-[200px]">
+                <div class="text-xs text-slate-400 mb-1">النقطة النهائية</div>
+                <div class="text-4xl font-black text-emerald-400"><span id="final-score">20</span> <span class="text-xl text-slate-400">/ 20</span></div>
+            </div>
+            <p id="result-feedback" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-6"></p>
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <button onclick="toggleSummaryModal()" class="px-5 py-3 rounded-2xl bg-indigo-500/30 hover:bg-indigo-500/50 border border-indigo-400/50 text-indigo-200 font-bold text-sm transition">
+                    📖 مراجعة ملخص الدرس
+                </button>
+                <button onclick="restartGame()" class="px-6 py-3 rounded-2xl bg-gradient-to-l from-emerald-500 to-sky-500 hover:from-emerald-400 hover:to-sky-400 text-slate-950 font-black text-sm transition">
+                    🔄 إعادة التجربة والاختبار
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // ==========================================
+        // WEB AUDIO SYNTHESIZER (No external assets)
+        // ==========================================
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-btn').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            } else if (type === 'gas') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.16);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            } else if (type === 'energy') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(554.37, now + 0.08);
+                osc.frequency.setValueAtTime(659.25, now + 0.16);
+                osc.frequency.setValueAtTime(880, now + 0.24);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            } else if (type === 'success') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, now);
+                osc.frequency.setValueAtTime(659.25, now + 0.1);
+                osc.frequency.setValueAtTime(783.99, now + 0.2);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            } else if (type === 'error') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.linearRampToValueAtTime(140, now + 0.25);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            }
+        }
+
+        function spawnFloatingFeedback(text, colorClass = 'text-emerald-400', x = window.innerWidth / 2, y = window.innerHeight / 2) {
+            const container = document.getElementById('feedback-container');
+            const el = document.createElement('div');
+            el.className = `floating-feedback text-sm sm:text-base ${colorClass} drop-shadow-md`;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.textContent = text;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 1200);
+        }
+
+        // ==========================================
+        // GAME STATE & CURRICULUM DATA
+        // ==========================================
+        let score = 0;
+        let currentStage = 0; // 0: Start, 1: Anatomy, 2: Alveolus, 3: Cell, 4: Protection & Final Exam
+        let breathSpeed = 1.8;
+        let manualBreathMode = false; // false: automatic, 'inhale', 'exhale'
+
+        // Stage 1: Anatomy Discovery
+        const anatomyParts = [
+            { id: 'trachea', name: 'الرغامي (القصبة الرغامية)', pos: [0, 3.0, 0.4], discovered: false, desc: 'أنبوب غضروفي حلقي يوصل هواء الشهيق من الحنجرة نحو القصبتين الهوائيتين ويبقى مفتوحاً باستمرار.' },
+            { id: 'bronchi', name: 'القصبتان الهوائيتان', pos: [-0.9, 1.4, 0.4], discovered: false, desc: 'يتفرع الرغامي إلى قصبتين هوائيتين تدخل كل واحدة منهما إلى رئة يمنى أو يسرى.' },
+            { id: 'bronchioles', name: 'القصيبات الهوائية', pos: [1.9, 0.4, 0.6], discovered: false, desc: 'تفرعات دقيقة جداً داخل النسيج الرئوي تنتهي بأكياس سنخية مجهرية.' },
+            { id: 'alveoli_sac', name: 'الأكياس السنخية (مقر التبادلات)', pos: [-2.1, -0.9, 0.7], discovered: false, desc: 'تتكون من ملايين الأسناخ الرئوية المحاطة بشعيرات دموية كثيفة (حوالي 300 مليون سنخ في كل رئة!).' }
+        ];
+
+        // Stage 2: Alveolus Gas Exchange State
+        let o2Diffused = 0;
+        let co2Diffused = 0;
+        const targetExchange = 4;
+
+        // Stage 3: Cellular Respiration State
+        let cellO2 = 0;
+        let cellGlucose = 0;
+        let atpProduced = 0;
+        let limewaterTurbid = false;
+        const targetATP = 3;
+
+        // Quizzes (Aligned with Moroccan 3AC SVT Exams)
+        const quizzes = {
+            alveolus: [
+                {
+                    badge: 'تمرين تطبيقي 1 • التبادلات السنخية (1.5 ن)',
+                    question: 'اعتماداً على مبدأ انتشار الغازات والوثيقة أسفله، كيف تفسر مرور ثنائي الأكسجين (O₂) من الهواء السنخي إلى الدم؟',
+                    doc: `<div class="grid grid-cols-3 gap-2 text-center font-bold border-b border-slate-700 pb-1 mb-1 text-sky-300">
+                            <div>الحيز</div><div>الضغط الجزيئي PO₂</div><div>الضغط الجزيئي PCO₂</div>
+                          </div>
+                          <div class="grid grid-cols-3 gap-2 text-center py-1">
+                            <div>الهواء السنخي</div><div class="chem-eq text-emerald-300">13.3 kPa</div><div class="chem-eq">5.3 kPa</div>
+                          </div>
+                          <div class="grid grid-cols-3 gap-2 text-center py-1 border-t border-slate-800">
+                            <div>الدم الداخل للرئة</div><div class="chem-eq text-rose-300">5.3 kPa</div><div class="chem-eq">6.1 kPa</div>
+                          </div>`,
+                    options: [
+                        'لأن الضغط الجزيئي لـ O₂ في الهواء السنخي (13.3 kPa) أكبر من ضغطه في الدم الداخل (5.3 kPa)',
+                        'لأن الضغط الجزيئي لـ O₂ متساوٍ بين الهواء السنخي والدم الشعيري',
+                        'لأن جدار السنخ الرئوي سميك وغير نفوذ للغازات التنفسية',
+                        'لأن الدم الداخل للرئة يحتوي على ضغط مرتفع جداً من O₂'
+                    ],
+                    correct: 0,
+                    points: 1.5,
+                    explanation: 'أحسنت! ينتشر الغاز دائماً من الوسط ذي الضغط الجزيئي المرتفع (13.3 kPa في السنخ) نحو الوسط ذي الضغط الجزيئي المنخفض (5.3 kPa في الدم الداخل).'
+                },
+                {
+                    badge: 'تمرين تطبيقي 1 • نقل الغازات في الدم (1.5 ن)',
+                    question: 'يخرج الدم من الرئتين بلون أحمر قانٍ (فاتح) بفضل اتحاد الأكسجين مع صبغة بروتينية داخل الكريات الحمراء وفق التفاعل:',
+                    doc: null,
+                    options: [
+                        'Hb + CO₂ ⇌ HbCO₂ (الخضاب الكربوني)',
+                        'Hb + O₂ ⇌ HbO₂ (الخضاب الأكسجيني)',
+                        'اللمف + الكليكوز ← طاقة حرارية',
+                        'البلازما + النشا ← أحماض أمينية'
+                    ],
+                    correct: 1,
+                    points: 1.5,
+                    explanation: 'ممتاز! يتحد الخضاب الدموي (Hb) مع الأكسجين في الرئة لتشكيل الخضاب الأكسجيني (HbO₂) ذي اللون الأحمر القاني، وعند الخلايا يتفكك ليحرر O₂.'
+                }
+            ],
+            cell: [
+                {
+                    badge: 'تمرين تطبيقي 2 • التنفس الخلوي (1.5 ن)',
+                    question: 'ما هي العناصر التي تستهلكها الخلية الحية لإنتاج الطاقة اللازمة لنشاطها (التنفس الخلوي)؟',
+                    doc: null,
+                    options: [
+                        'تستهلك ثنائي أكسيد الكربون (CO₂) والماء لطرح الأكسجين',
+                        'تستهلك ثنائي الأكسجين (O₂) ومواد القيت الطاقية (كالكليكوز) وتطرح CO₂ والماء',
+                        'تستهلك الأزوت فقط على مستوى النواة دون طرح أي فضلات',
+                        'تستهلك البروتينات فقط في غياب الأكسجين على مستوى الغشاء السيتوبلازمي'
+                    ],
+                    correct: 1,
+                    points: 1.5,
+                    explanation: 'جواب سليم! التنفس الخلوي هو هدم (أكسدة) الكليكوز بوجود O₂ على مستوى الميتوكوندريات لتحرير الطاقة وطرح CO₂ و H₂O.'
+                },
+                {
+                    badge: 'تمرين تطبيقي 2 • الاستدلال العلمي (1.5 ن)',
+                    question: 'عند وضع نسيج عضلي طري حي داخل حيز مغلق به إناء يحتوي على "ماء الجير الصافي"، نلاحظ تعكر ماء الجير بعد مدة. ماذا تستنتج؟',
+                    doc: null,
+                    options: [
+                        'أن النسيج العضلي الحي يطرح بخار الماء فقط',
+                        'أن النسيج العضلي الحي يمتص غاز ثنائي أكسيد الكربون CO₂',
+                        'أن خلايا النسيج العضلي تتنفس فتطرح غاز ثنائي أكسيد الكربون (CO₂) الذي يعكر ماء الجير',
+                        'أن العضلة تتوقف عن إنتاج الطاقة في وجود الأكسجين'
+                    ],
+                    correct: 2,
+                    points: 1.5,
+                    explanation: 'استنتاج علمي دقيق! تعكر ماء الجير دليل قاطع على طرح النسيج العضلي الحي لغاز ثنائي أكسيد الكربون (CO₂) خلال التنفس الخلوي.'
+                }
+            ],
+            exam: [
+                {
+                    badge: 'الفرض المحروس النهائي • السؤال 1/6 (1 ن)',
+                    question: 'ما هي الخاصيات البنيوية التي تجعل الأسناخ الرئوية ملائمة جداً للتبادلات الغازية التنفسية؟',
+                    options: [
+                        'عددها الهائل، مساحة إجمالية كبيرة (~200m²)، دقة جدارها، وكثافة الشعيرات الدموية المحيطة بها',
+                        'وجود حلقات غضروفية سميكة تمنع مرور الغازات بين الدم والهواء',
+                        'قلة الشعيرات الدموية وصغر المساحة السنخية الإجمالية',
+                        'احتواؤها على عضلات إرادية تضخ الدم نحو القلب مباشرة'
+                    ],
+                    correct: 0,
+                    points: 1,
+                    explanation: 'صحيح! رقّة الجدار السنخي الشعيري (< 1 ميكرومتر)، المساحة الشاسعة، وكثافة التروية الدموية تسهل الانتشار السريع للغازات.'
+                },
+                {
+                    badge: 'الفرض المحروس النهائي • السؤال 2/6 (1 ن)',
+                    question: 'على مستوى الأعضاء، ينتقل غاز ثنائي أكسيد الكربون (CO₂) من الخلايا نحو الدم لأن:',
+                    options: [
+                        'الضغط الجزيئي لـ CO₂ في الخلايا أكبر من ضغطه الجزيئي في الدم الشرياني الداخل للعضو',
+                        'الخلايا تستهلك CO₂ بكمية كبيرة لإنتاج اللمف',
+                        'الضغط الجزيئي لـ CO₂ في الخلايا منعدم تماماً (0 kPa)',
+                        'الكريات البيضاء هي المسؤولة عن ضخ CO₂ نحو الميتوكوندري'
+                    ],
+                    correct: 0,
+                    points: 1,
+                    explanation: 'ممتاز! نتيجة الأكسدة التنفسية يرتفع PCO₂ داخل الخلايا فيمر بالانتشار عبر اللمف البيفرجي نحو دم الشعيرات الدموية.'
+                },
+                {
+                    badge: 'الفرض المحروس النهائي • السؤال 3/6 (1 ن)',
+                    question: 'ما هي العضيات الخلوية المسؤولة مباشرة عن أكسدة الكليكوز وإنتاج الطاقة داخل الخلية؟',
+                    options: [
+                        'الفجوات العصارية',
+                        'الميتوكوندريات (Les mitochondries)',
+                        'الصفائح الدموية',
+                        'الأهداب الاهتزازية بالرغامي'
+                    ],
+                    correct: 1,
+                    points: 1,
+                    explanation: 'صحيح! الميتوكوندريات هي المصانع الطاقية للخلية حيث تتم تفاعلات الأكسدة التنفسية.'
+                },
+                {
+                    badge: 'الفرض المحروس النهائي • السؤال 4/6 (1 ن)',
+                    question: 'يشكل غاز أحادي أكسيد الكربون (CO) الموجود في دخان السجائر وسخانات الغاز غير المهواة خطراً قاتلاً لأنه:',
+                    options: [
+                        'ينشط عمل الأسناخ الرئوية ويزيد من سعتها الهوائية',
+                        'يثبت بقوة على الخضاب الدموي (Hb) مكان الأكسجين فيسبب الاختناق الخلوي',
+                        'يتحول داخل الرئة إلى فيتامينات نافعة للعضلات',
+                        'يقضي على الجراثيم التنفسية كعصية كوخ'
+                    ],
+                    correct: 1,
+                    points: 1,
+                    explanation: 'إجابة موفقة! ألفة الخضاب الدموي لغاز CO تفوق ألفته لـ O₂ بأكثر من 200 مرة، مما يعطل نقل الأكسجين للخلايا.'
+                },
+                {
+                    badge: 'الفرض المحروس النهائي • السؤال 5/6 (1 ن)',
+                    question: 'ما هي الجرثومة المسببة لـ "داء السل الرئوي" وما هي وسيلة الوقاية الأساسية منه؟',
+                    options: [
+                        'تسببه عصية كوخ (BK)، ونقي منه بالتلقيح ضد السل (BCG) وتهوية المساكن وتجنب العدوى',
+                        'يسببه حبوب اللقاح، ويعالج بالتدخين السلبي',
+                        'يسببه نقص الكليكوز في الوجبات الغذائية',
+                        'تسببه الكريات الحمراء عند ارتفاع الضغط الجزيئي للأزوت'
+                    ],
+                    correct: 0,
+                    points: 1,
+                    explanation: 'رائع! عصية كوخ (Bacille de Koch) بكتيريا معدية تهاجم الرئتين، ويُعد تلقيح BCG عند الولادة أهم درع وقائي.'
+                },
+                {
+                    badge: 'الفرض المحروس النهائي • السؤال 6/6 (1 ن)',
+                    question: 'ما مصير الطاقة المحررة خلال التنفس الخلوي عند الإنسان؟',
+                    options: [
+                        'تضيع كلياً مع هواء الزفير دون استفادة الجسم منها',
+                        'يُستعمل جزء منها في الوظائف الخلوية (التقلص العضلي، التركيب الخلوي، النقل...) ويُحرر جزء على شكل حرارة تحفظ حرارة الجسم (37°C)',
+                        'تتخزن داخل الأسناخ الرئوية على شكل قطران',
+                        'تتحول إلى غاز ثنائي الأزوت في البلازما'
+                    ],
+                    correct: 1,
+                    points: 1,
+                    explanation: 'أحسنت! الطاقة الناتجة عن التنفس الخلوي تضمن جميع الأنشطة الحيوية للخلايا إضافة إلى ثبات درجة حرارة الجسم في 37°C.'
+                }
+            ]
+        };
+
+        let activeQuizList = [];
+        let activeQuizIndex = 0;
+        let onQuizCompleteCallback = null;
+
+        function addScore(pts, x, y) {
+            score = Math.min(20, Math.round((score + pts) * 100) / 100);
+            document.getElementById('score-val').textContent = score;
+            spawnFloatingFeedback(`+${pts} نقطة!`, 'text-emerald-300', x || window.innerWidth / 2, y || window.innerHeight / 2);
+        }
+
+        // ==========================================
+        // THREE.JS 3D SCENE & CUSTOM ORBIT CAMERA
+        // ==========================================
+        let scene, camera, renderer, raycaster, mouse;
+        let currentGroup = null;
+        let clock = new THREE.Clock();
+
+        // Camera spherical orbit state
+        let camSpherical = { radius: 10, theta: 0, phi: Math.PI / 2.15 };
+        let targetSpherical = { radius: 10, theta: 0, phi: Math.PI / 2.15 };
+        let camLookAt = new THREE.Vector3(0, 0, 0);
+        let isDragging = false;
+        let prevPointer = { x: 0, y: 0 };
+        let dragDistance = 0;
+
+        // Animated 3D references
+        let lungLeftMesh = null, lungRightMesh = null, diaphragmMesh = null;
+        let alveolusMolecules = [];
+        let rbcList = [];
+        let cellParticles = [];
+        let mitochondriaMeshes = [];
+        let pollutantMeshes = [];
+        let shieldMesh = null;
+        let htmlLabels3D = []; // { el, pos: Vector3, onClick }
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // Lighting
+            const ambient = new THREE.AmbientLight(0xdbeafe, 0.7);
+            scene.add(ambient);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+            dirLight1.position.set(6, 10, 8);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.PointLight(0x38bdf8, 0.6, 30);
+            dirLight2.position.set(-7, -4, 6);
+            scene.add(dirLight2);
+
+            // Subtle ambient floating background micro-particles
+            const bgGeo = new THREE.BufferGeometry();
+            const count = 140;
+            const posArr = new Float32Array(count * 3);
+            for (let i = 0; i < count * 3; i++) {
+                posArr[i] = (Math.random() - 0.5) * 32;
+            }
+            bgGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+            const bgMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.09, transparent: true, opacity: 0.35 });
+            const bgPoints = new THREE.Points(bgGeo, bgMat);
+            scene.add(bgPoints);
+
+            // Pointer Controls (Orbit + Click Raycast)
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', (e) => {
+                isDragging = true;
+                dragDistance = 0;
+                prevPointer.x = e.clientX;
+                prevPointer.y = e.clientY;
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevPointer.x;
+                const dy = e.clientY - prevPointer.y;
+                dragDistance += Math.abs(dx) + Math.abs(dy);
+                targetSpherical.theta -= dx * 0.007;
+                targetSpherical.phi = Math.max(0.5, Math.min(Math.PI - 0.5, targetSpherical.phi - dy * 0.007));
+                prevPointer.x = e.clientX;
+                prevPointer.y = e.clientY;
+            });
+
+            window.addEventListener('pointerup', (e) => {
+                if (isDragging && dragDistance < 8) {
+                    handle3DClick(e.clientX, e.clientY);
+                }
+                isDragging = false;
+            });
+
+            dom.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                targetSpherical.radius = Math.max(5.5, Math.min(16, targetSpherical.radius + e.deltaY * 0.006));
+            }, { passive: false });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            buildRespiratorySystemScene();
+            animate();
+        }
+
+        function clearCurrentScene() {
+            if (currentGroup) {
+                scene.remove(currentGroup);
+            }
+            currentGroup = new THREE.Group();
+            scene.add(currentGroup);
+
+            lungLeftMesh = null;
+            lungRightMesh = null;
+            diaphragmMesh = null;
+            alveolusMolecules = [];
+            rbcList = [];
+            cellParticles = [];
+            mitochondriaMeshes = [];
+            pollutantMeshes = [];
+            shieldMesh = null;
+
+            const labelsContainer = document.getElementById('labels-container');
+            labelsContainer.innerHTML = '';
+            htmlLabels3D = [];
+        }
+
+        function add3DLabel(text, vec3, extraClasses, onClickFn) {
+            const container = document.getElementById('labels-container');
+            const btn = document.createElement('button');
+            btn.className = `label-3d px-2.5 py-1 rounded-xl text-xs font-bold shadow-lg border ${extraClasses}`;
+            btn.innerHTML = text;
+            if (onClickFn) {
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    onClickFn(btn, e);
+                };
+            }
+            container.appendChild(btn);
+            htmlLabels3D.push({ el: btn, pos: vec3.clone() });
+            return btn;
+        }
+
+        function update3DLabels() {
+            const modalOpen = !document.getElementById('quiz-modal').classList.contains('hidden') ||
+                              !document.getElementById('summary-modal').classList.contains('hidden') ||
+                              !document.getElementById('start-screen').classList.contains('hidden') ||
+                              !document.getElementById('result-screen').classList.contains('hidden');
+
+            htmlLabels3D.forEach(item => {
+                if (modalOpen) {
+                    item.el.style.display = 'none';
+                    return;
+                }
+                const projected = item.pos.clone().project(camera);
+                if (projected.z > 1) {
+                    item.el.style.display = 'none';
+                } else {
+                    item.el.style.display = 'block';
+                    const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                    const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+                    item.el.style.left = `${x}px`;
+                    item.el.style.top = `${y}px`;
+                }
+            });
+        }
+
+        // ==========================================
+        // 3D MODELS BUILDERS FOR EACH STAGE
+        // ==========================================
+
+        // STAGE 1 & 4: 3D Respiratory System (Trachea, Bronchi, Bronchioles, Lungs, Alveolar Clusters)
+        function buildRespiratorySystemScene(withPollutants = false) {
+            clearCurrentScene();
+            targetSpherical = { radius: 10.5, theta: 0, phi: Math.PI / 2.05 };
+            camLookAt.set(0, -0.3, 0);
+
+            const cartilageMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+            const airwayMat = new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.5 });
+
+            // Trachea
+            const trachea = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 2.8, 20), airwayMat);
+            trachea.position.set(0, 2.8, 0);
+            currentGroup.add(trachea);
+
+            // Cartilage rings on trachea
+            for (let i = 0; i < 7; i++) {
+                const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.055, 10, 24), cartilageMat);
+                ring.rotation.x = Math.PI / 2;
+                ring.position.set(0, 1.7 + i * 0.36, 0);
+                currentGroup.add(ring);
+            }
+
+            // Left & Right Main Bronchi
+            const leftBronchus = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 1.9, 16), airwayMat);
+            leftBronchus.position.set(-0.85, 1.05, 0);
+            leftBronchus.rotation.z = -0.78;
+            currentGroup.add(leftBronchus);
+
+            const rightBronchus = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 1.9, 16), airwayMat);
+            rightBronchus.position.set(0.85, 1.05, 0);
+            rightBronchus.rotation.z = 0.78;
+            currentGroup.add(rightBronchus);
+
+            // Bronchioles & Alveolar Clusters inside Lungs
+            [-1, 1].forEach(side => {
+                const branchGroup = new THREE.Group();
+                const coords = [
+                    [side * 1.6, 0.6, 0.2],
+                    [side * 2.0, 0.0, -0.2],
+                    [side * 1.8, -0.7, 0.3],
+                    [side * 1.3, -1.1, -0.1]
+                ];
+                coords.forEach(c => {
+                    const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.05, 1.0, 10), airwayMat);
+                    twig.position.set(c[0] * 0.85, c[1] + 0.3, c[2]);
+                    twig.rotation.z = side * 0.6;
+                    branchGroup.add(twig);
+
+                    // Alveolar sac grape-cluster
+                    for (let k = 0; k < 5; k++) {
+                        const sac = new THREE.Mesh(
+                            new THREE.SphereGeometry(0.16, 12, 12),
+                            new THREE.MeshStandardMaterial({ color: 0xfecdd3, emissive: 0xf43f5e, emissiveIntensity: 0.15 })
+                        );
+                        sac.position.set(
+                            c[0] + (Math.random() - 0.5) * 0.35,
+                            c[1] + (Math.random() - 0.5) * 0.35,
+                            c[2] + (Math.random() - 0.5) * 0.35
+                        );
+                        branchGroup.add(sac);
+                    }
+                });
+                currentGroup.add(branchGroup);
+            });
+
+            // Translucent Lung Lobes
+            const lungMat = new THREE.MeshPhysicalMaterial({
+                color: withPollutants ? 0xd97792 : 0xfb7185,
+                transparent: true,
+                opacity: 0.55,
+                roughness: 0.25,
+                metalness: 0.05,
+                clearcoat: 0.6
+            });
+
+            const lungGeo = new THREE.SphereGeometry(1.45, 32, 32);
+            lungGeo.scale(0.92, 1.55, 0.78);
+
+            lungLeftMesh = new THREE.Mesh(lungGeo, lungMat.clone());
+            lungLeftMesh.position.set(-1.75, -0.15, 0);
+            lungLeftMesh.rotation.z = -0.12;
+            currentGroup.add(lungLeftMesh);
+
+            lungRightMesh = new THREE.Mesh(lungGeo, lungMat.clone());
+            lungRightMesh.position.set(1.75, -0.15, 0);
+            lungRightMesh.rotation.z = 0.12;
+            currentGroup.add(lungRightMesh);
+
+            // Diaphragm (الحجاب الحاجز)
+            const diaphGeo = new THREE.CylinderGeometry(3.2, 3.6, 0.25, 32, 1, true, 0, Math.PI * 2);
+            const diaphMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+            diaphragmMesh = new THREE.Mesh(diaphGeo, diaphMat);
+            diaphragmMesh.position.set(0, -2.55, 0);
+            currentGroup.add(diaphragmMesh);
+
+            if (currentStage === 1) {
+                anatomyParts.forEach(part => {
+                    const cls = part.discovered
+                        ? 'bg-emerald-500/90 border-emerald-200 text-slate-950'
+                        : 'bg-sky-500/90 border-sky-200 text-slate-950 pulse-ring';
+                    const icon = part.discovered ? '✅ ' : '📍 ';
+                    add3DLabel(icon + part.name, new THREE.Vector3(...part.pos), cls, (btn, ev) => {
+                        discoverAnatomyPart(part, btn, ev);
+                    });
+                });
+            }
+
+            if (withPollutants) {
+                // Protective translucent shield around lungs
+                const shieldGeo = new THREE.SphereGeometry(4.0, 28, 28);
+                const shieldMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.12 });
+                shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
+                currentGroup.add(shieldMesh);
+
+                // 6 Dark Pollutant / Pathogen clouds orbiting lungs
+                const hazardNames = ['قطران السجائر', 'أحادي أكسيد الكربون CO', 'عصية كوخ (السل)', 'النيكوتين', 'تلوث الهواء', 'مسببات الربو'];
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i / 6) * Math.PI * 2;
+                    const pGroup = new THREE.Group();
+                    const core = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(0.42, 1),
+                        new THREE.MeshStandardMaterial({ color: 0x334155, emissive: 0x7f1d1d, emissiveIntensity: 0.5, roughness: 0.8 })
+                    );
+                    pGroup.add(core);
+                    pGroup.position.set(Math.cos(angle) * 4.2, (i % 2 === 0 ? 0.8 : -0.8), Math.sin(angle) * 3.2);
+                    pGroup.userData = { angle, baseY: pGroup.position.y, name: hazardNames[i], alive: true };
+                    currentGroup.add(pGroup);
+                    pollutantMeshes.push(pGroup);
+                }
+            }
+        }
+
+        // STAGE 2: 3D Alveolus (السنخ الرئوي) + Blood Capillary (شعيرة دموية)
+        function buildAlveolusScene() {
+            clearCurrentScene();
+            targetSpherical = { radius: 9.8, theta: 0, phi: Math.PI / 2.1 };
+            camLookAt.set(0, 0, 0);
+
+            // Cutaway Alveolus (Translucent hemisphere/sphere)
+            const alvGeo = new THREE.SphereGeometry(2.35, 36, 36, 0, Math.PI * 2, 0, Math.PI * 0.78);
+            const alvMat = new THREE.MeshPhysicalMaterial({
+                color: 0xfda4af,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.38,
+                roughness: 0.3
+            });
+            const alveolus = new THREE.Mesh(alvGeo, alvMat);
+            alveolus.rotation.x = Math.PI * 0.52;
+            alveolus.position.set(0, 0.85, 0);
+            currentGroup.add(alveolus);
+
+            // Bronchiole neck at top
+            const neck = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.65, 0.9, 1.5, 24, 1, true),
+                alvMat
+            );
+            neck.position.set(0, 3.2, 0);
+            currentGroup.add(neck);
+
+            // Blood Capillary curving right below the Alveolus
+            const curve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-4.8, -0.9, 0),
+                new THREE.Vector3(-2.2, -1.85, 0.2),
+                new THREE.Vector3(0, -2.05, 0),
+                new THREE.Vector3(2.2, -1.85, -0.2),
+                new THREE.Vector3(4.8, -0.9, 0)
+            ]);
+            const capGeo = new THREE.TubeGeometry(curve, 50, 0.72, 20, false);
+            const capMat = new THREE.MeshPhysicalMaterial({
+                color: 0xf43f5e,
+                transparent: true,
+                opacity: 0.28,
+                side: THREE.DoubleSide
+            });
+            const capillary = new THREE.Mesh(capGeo, capMat);
+            currentGroup.add(capillary);
+
+            // Flowing Red Blood Cells (الكريات الحمراء) along curve
+            for (let i = 0; i < 9; i++) {
+                const rbcGeo = new THREE.SphereGeometry(0.36, 18, 18);
+                rbcGeo.scale(1.1, 0.42, 1.1); // Biconcave-like disc
+                const rbcMat = new THREE.MeshStandardMaterial({ color: 0x581c87, roughness: 0.35 });
+                const rbc = new THREE.Mesh(rbcGeo, rbcMat);
+                rbc.userData = { t: i / 9, curve };
+                currentGroup.add(rbc);
+                rbcList.push(rbc);
+            }
+
+            // Static Educational Labels in 3D
+            add3DLabel('🫧 هواء سنخي (PO₂ = 13.3 kPa)', new THREE.Vector3(0, 2.5, 0.5), 'bg-slate-900/90 border-sky-400/50 text-sky-200 pointer-events-none', null);
+            add3DLabel('🩸 دم داخل قاتم (PO₂ = 5.3 kPa)', new THREE.Vector3(-3.6, -0.5, 0.5), 'bg-purple-950/90 border-purple-400/50 text-purple-200 pointer-events-none', null);
+            add3DLabel('❤️ دم خارج أحمر قانٍ (غني بـ HbO₂)', new THREE.Vector3(3.6, -0.5, 0.5), 'bg-rose-950/90 border-rose-400/50 text-rose-200 pointer-events-none', null);
+
+            // Spawn interactive O2 molecules inside Alveolus & CO2 inside Capillary
+            for (let i = 0; i < targetExchange; i++) {
+                // O2 (Cyan double-sphere) inside Alveolus -> needs to go DOWN to Capillary
+                const o2 = createGasMolecule('O2');
+                o2.position.set(-1.3 + i * 0.85, 0.9 + (i % 2) * 0.45, 0.5);
+                o2.userData = {
+                    gasType: 'O2',
+                    diffused: false,
+                    basePos: o2.position.clone(),
+                    targetPos: new THREE.Vector3(-0.9 + i * 0.65, -1.9, 0.2)
+                };
+                currentGroup.add(o2);
+                alveolusMolecules.push(o2);
+
+                // CO2 (Purple molecule) inside venous Capillary -> needs to go UP to Alveolus
+                const co2 = createGasMolecule('CO2');
+                co2.position.set(-2.4 + i * 0.8, -1.85, -0.2);
+                co2.userData = {
+                    gasType: 'CO2',
+                    diffused: false,
+                    basePos: co2.position.clone(),
+                    targetPos: new THREE.Vector3(-0.8 + i * 0.6, 1.5, -0.2)
+                };
+                currentGroup.add(co2);
+                alveolusMolecules.push(co2);
+            }
+        }
+
+        function createGasMolecule(type) {
+            const group = new THREE.Group();
+            if (type === 'O2') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 });
+                const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), mat);
+                const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), mat);
+                s1.position.x = -0.14;
+                s2.position.x = 0.14;
+                group.add(s1, s2);
+            } else if (type === 'CO2') {
+                const cMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.45 });
+                const oMat = new THREE.MeshStandardMaterial({ color: 0xc084fc });
+                const c = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), cMat);
+                const o1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), oMat);
+                const o2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), oMat);
+                o1.position.x = -0.26;
+                o2.position.x = 0.26;
+                group.add(c, o1, o2);
+            } else if (type === 'GLUCOSE') {
+                const gMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.45 });
+                const hex = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.16, 6), gMat);
+                hex.rotation.x = Math.PI / 2;
+                group.add(hex);
+            }
+            // Invisible hit-sphere for easy mobile tapping
+            const hit = new THREE.Mesh(
+                new THREE.SphereGeometry(0.58, 8, 8),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hit.userData.parentMolecule = group;
+            group.add(hit);
+            return group;
+        }
+
+        // STAGE 3: 3D Cellular Respiration (خلية عضلية حية + شعيرة دموية + ميتوكوندري)
+        function buildCellularRespirationScene() {
+            clearCurrentScene();
+            targetSpherical = { radius: 10.2, theta: 0, phi: Math.PI / 2.1 };
+            camLookAt.set(0, 0, 0);
+
+            // Living Organ Cell (Right/Center)
+            const cellGeo = new THREE.SphereGeometry(2.45, 36, 36);
+            cellGeo.scale(1.15, 0.92, 0.9);
+            const cellMat = new THREE.MeshPhysicalMaterial({
+                color: 0x2dd4bf,
+                transparent: true,
+                opacity: 0.3,
+                roughness: 0.25
+            });
+            const cellMesh = new THREE.Mesh(cellGeo, cellMat);
+            cellMesh.position.set(1.1, 0.2, 0);
+            currentGroup.add(cellMesh);
+
+            // Cell Nucleus (النواة)
+            const nucleus = new THREE.Mesh(
+                new THREE.SphereGeometry(0.68, 24, 24),
+                new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.4 })
+            );
+            nucleus.position.set(2.0, 0.5, -0.2);
+            currentGroup.add(nucleus);
+
+            // 3 Glowing Mitochondria inside the Cell (مقر الأكسدة التنفسية)
+            const mitoCoords = [
+                [0.4, 0.8, 0.3],
+                [0.6, -0.6, 0.35],
+                [1.8, -0.5, 0.25]
+            ];
+            mitoCoords.forEach((mc, idx) => {
+                const mGeo = new THREE.SphereGeometry(0.38, 20, 20);
+                mGeo.scale(1.6, 0.85, 0.85);
+                const mMat = new THREE.MeshStandardMaterial({
+                    color: 0xf97316,
+                    emissive: 0xea580c,
+                    emissiveIntensity: 0.55,
+                    roughness: 0.3
+                });
+                const mito = new THREE.Mesh(mGeo, mMat);
+                mito.position.set(...mc);
+                mito.rotation.z = idx * 0.5;
+                mito.userData = { isMito: true };
+                currentGroup.add(mito);
+                mitochondriaMeshes.push(mito);
+            });
+
+            // Vertical Capillary on the Left delivering O2 & Glucose
+            const capCurve = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-3.3, 3.5, 0),
+                new THREE.Vector3(-2.7, 0.2, 0.2),
+                new THREE.Vector3(-3.3, -3.2, 0)
+            ]);
+            const capTube = new THREE.Mesh(
+                new THREE.TubeGeometry(capCurve, 40, 0.68, 18, false),
+                new THREE.MeshPhysicalMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+            );
+            currentGroup.add(capTube);
+
+            for (let i = 0; i < 6; i++) {
+                const rbcGeo = new THREE.SphereGeometry(0.34, 16, 16);
+                rbcGeo.scale(1.1, 0.42, 1.1);
+                const rbc = new THREE.Mesh(rbcGeo, new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
+                rbc.userData = { t: i / 6, curve: capCurve, isOrganCapillary: true };
+                currentGroup.add(rbc);
+                rbcList.push(rbc);
+            }
+
+            add3DLabel('🩸 شعيرة دموية (تزود الخلية بـ O₂ والكليكوز)', new THREE.Vector3(-3.1, 2.5, 0.4), 'bg-rose-950/90 border-rose-400/50 text-rose-200 pointer-events-none', null);
+            add3DLabel('🧬 خلية حية (عضلية)', new THREE.Vector3(1.5, 2.2, 0.2), 'bg-teal-950/90 border-teal-400/50 text-teal-200 pointer-events-none', null);
+            add3DLabel('⚡ الميتوكوندري (مقر إنتاج الطاقة)', new THREE.Vector3(0.5, -1.25, 0.5), 'bg-amber-500/90 border-amber-200 text-slate-950 pulse-ring', () => {
+                triggerMitochondriaReaction();
+            });
+        }
+
+        // ==========================================
+        // INTERACTION & STAGE LOGIC
+        // ==========================================
+        function handle3DClick(clientX, clientY) {
+            if (currentStage === 0) return;
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            if (currentStage === 2) {
+                const intersects = raycaster.intersectObjects(currentGroup.children, true);
+                for (let hit of intersects) {
+                    const mol = hit.object.userData.parentMolecule || (hit.object.parent && hit.object.parent.userData.gasType ? hit.object.parent : null);
+                    if (mol && !mol.userData.diffused) {
+                        diffuseSingleMolecule(mol, clientX, clientY);
+                        break;
+                    }
+                }
+            } else if (currentStage === 3) {
+                const intersects = raycaster.intersectObjects(mitochondriaMeshes, false);
+                if (intersects.length > 0) {
+                    triggerMitochondriaReaction(clientX, clientY);
+                }
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            playSound('success');
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('hud-header').classList.remove('hidden');
+            document.getElementById('mission-panel').classList.remove('hidden');
+            document.getElementById('camera-hint').classList.remove('hidden');
+            score = 0;
+            document.getElementById('score-val').textContent = '0';
+            enterStage1();
+        }
+
+        function updateStepDots(stageNum) {
+            document.getElementById('stage-number').textContent = stageNum;
+            for (let i = 1; i <= 4; i++) {
+                const dot = document.getElementById(`step-dot-${i}`);
+                if (!dot) continue;
+                if (i < stageNum) dot.className = 'w-3 h-3 rounded-full bg-emerald-400';
+                else if (i === stageNum) dot.className = 'w-3.5 h-3.5 rounded-full bg-sky-400 pulse-ring';
+                else dot.className = 'w-3 h-3 rounded-full bg-slate-600';
+            }
+        }
+
+        // --- STAGE 1: ANATOMY ---
+        function enterStage1() {
+            currentStage = 1;
+            anatomyParts.forEach(p => p.discovered = false);
+            updateStepDots(1);
+            document.getElementById('stage-title').textContent = 'المحطة 1: بنية الجهاز التنفسي والحركات التنفسية';
+            buildRespiratorySystemScene(false);
+            renderStage1UI('اضغط على العلامات المضيئة فوق المجسم ثلاثي الأبعاد لاكتشاف الأعضاء المكونة للجهاز التنفسي (+2 نقط)!');
+        }
+
+        function discoverAnatomyPart(part, btnEl, ev) {
+            playSound('click');
+            if (!part.discovered) {
+                part.discovered = true;
+                btnEl.className = 'label-3d px-2.5 py-1 rounded-xl text-xs font-bold shadow-lg border bg-emerald-500/90 border-emerald-200 text-slate-950';
+                btnEl.innerHTML = '✅ ' + part.name;
+                addScore(0.5, ev ? ev.clientX : undefined, ev ? ev.clientY : undefined);
+            }
+            renderStage1UI(`<strong class="text-sky-300">${part.name}:</strong> ${part.desc}`);
+        }
+
+        function setBreathMode(mode) {
+            playSound('gas');
+            manualBreathMode = mode;
+            if (mode === 'inhale') {
+                renderStage1UI('<strong class="text-emerald-300">الشهيق (Inspiration):</strong> يتقلص الحجاب الحاجز وينخفض نحو الأسفل، فيتسع القفص الصدري ويزداد حجم الرئتين ليدخل الهواء الغني بـ O₂.');
+            } else if (mode === 'exhale') {
+                renderStage1UI('<strong class="text-amber-300">الزفير (Expiration):</strong> يرتخي الحجاب الحاجز ويرتفع للأعلى، فيضيق القفص الصدري ويخرج الهواء المحمل بـ CO₂ وبخار الماء.');
+            } else {
+                manualBreathMode = false;
+                renderStage1UI('التنفس التلقائي مفعل. تأمل تناوب الشهيق والزفير في الرئتين!');
+            }
+        }
+
+        function renderStage1UI(infoHtml) {
+            const discoveredCount = anatomyParts.filter(p => p.discovered).length;
+            const allDone = discoveredCount === anatomyParts.length;
+            document.getElementById('mission-content').innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-extrabold text-sky-400">🔍 استكشاف التشريح (${discoveredCount}/4):</span>
+                            <div class="flex gap-1">
+                                <button onclick="setBreathMode('inhale')" class="px-2 py-0.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/40 border border-sky-400/40 text-[11px] font-bold text-sky-200">جرّب الشهيق ⬆️</button>
+                                <button onclick="setBreathMode('exhale')" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/40 border border-amber-400/40 text-[11px] font-bold text-amber-200">جرّب الزفير ⬇️</button>
+                            </div>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${infoHtml}</p>
+                    </div>
+                    <div class="shrink-0">
+                        ${allDone ? `
+                            <button onclick="enterStage2()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition pulse-emerald">
+                                كبّر نحو السنخ الرئوي 🔬⬅️
+                            </button>
+                        ` : `
+                            <div class="text-xs text-amber-300 font-bold bg-amber-500/10 border border-amber-400/30 px-3 py-2 rounded-xl text-center">
+                                اكتشف باقي البنيات (${4 - discoveredCount}) للمرور للمستوى المجهري
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- STAGE 2: ALVEOLAR GAS EXCHANGE ---
+        function enterStage2() {
+            playSound('success');
+            currentStage = 2;
+            o2Diffused = 0;
+            co2Diffused = 0;
+            updateStepDots(2);
+            document.getElementById('stage-title').textContent = 'المحطة 2: التبادلات الغازية على مستوى السنخ الرئوي';
+            buildAlveolusScene();
+            renderStage2UI();
+        }
+
+        function diffuseSingleMolecule(mol, cx, cy) {
+            mol.userData.diffused = true;
+            playSound('gas');
+            if (mol.userData.gasType === 'O2') {
+                o2Diffused++;
+                spawnFloatingFeedback('انتشار O₂ نحو الدم (HbO₂)', 'text-sky-300', cx, cy);
+            } else {
+                co2Diffused++;
+                spawnFloatingFeedback('طرح CO₂ نحو الهواء السنخي', 'text-purple-300', cx, cy);
+            }
+            if (o2Diffused === targetExchange && co2Diffused === targetExchange) {
+                addScore(3);
+                playSound('energy');
+            }
+            renderStage2UI();
+        }
+
+        function triggerNextDiffusionByType(type) {
+            const mol = alveolusMolecules.find(m => m.userData.gasType === type && !m.userData.diffused);
+            if (mol) {
+                diffuseSingleMolecule(mol, window.innerWidth / 2, window.innerHeight * 0.45);
+            }
+        }
+
+        function renderStage2UI() {
+            const done = (o2Diffused >= targetExchange && co2Diffused >= targetExchange);
+            document.getElementById('mission-content').innerHTML = `
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div class="flex-1">
+                        <div class="text-xs font-extrabold text-rose-300 mb-1">
+                            🫧 محاكاة مبدأ انتشار الغازات عبر الجدار السنخي الشعيري (+3 نقط):
+                        </div>
+                        <p class="text-xs text-slate-200 leading-relaxed">
+                            انقر على جزيئات <strong class="text-sky-300">O₂ الزرقاء</strong> في السنخ أو <strong class="text-purple-300">CO₂ البنفسجية</strong> في الدم (أو استعمل الأزرار) لتحقيق التبادل الغازي حسب فرق الضغط الجزيئي وملاحظة تغير لون الكريات الحمراء!
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <button onclick="triggerNextDiffusionByType('O2')" ${o2Diffused >= targetExchange ? 'disabled' : ''} class="px-3 py-2 rounded-xl text-xs font-bold border transition ${o2Diffused >= targetExchange ? 'bg-slate-800 border-slate-700 text-slate-500' : 'bg-sky-500/25 hover:bg-sky-500/40 border-sky-400 text-sky-200'}">
+                            ⬇️ إدخال O₂ للدم (${o2Diffused}/${targetExchange})
+                        </button>
+                        <button onclick="triggerNextDiffusionByType('CO2')" ${co2Diffused >= targetExchange ? 'disabled' : ''} class="px-3 py-2 rounded-xl text-xs font-bold border transition ${co2Diffused >= targetExchange ? 'bg-slate-800 border-slate-700 text-slate-500' : 'bg-purple-500/25 hover:bg-purple-500/40 border-purple-400 text-purple-200'}">
+                            ⬆️ إخراج CO₂ للسنخ (${co2Diffused}/${targetExchange})
+                        </button>
+                        ${done ? `
+                            <button onclick="startCheckpointQuiz1()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition pulse-emerald">
+                                اختبر فهمك (تمرين 1) 📝
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function startCheckpointQuiz1() {
+            openQuiz(quizzes.alveolus, () => {
+                enterStage3();
+            });
+        }
+
+        // --- STAGE 3: CELLULAR RESPIRATION ---
+        function enterStage3() {
+            playSound('success');
+            currentStage = 3;
+            cellO2 = 0;
+            cellGlucose = 0;
+            atpProduced = 0;
+            limewaterTurbid = false;
+            updateStepDots(3);
+            document.getElementById('stage-title').textContent = 'المحطة 3: التنفس الخلوي وإنتاج الطاقة بالأعضاء';
+            buildCellularRespirationScene();
+            renderStage3UI();
+        }
+
+        function supplyCellResource(resType) {
+            if (atpProduced >= targetATP) return;
+            if (resType === 'O2' && cellO2 < 1) {
+                cellO2++;
+                playSound('gas');
+                const m = createGasMolecule('O2');
+                m.position.set(-2.5, 0.8, 0.3);
+                m.userData = { target: new THREE.Vector3(0.6, 0.5, 0.3), life: 1 };
+                currentGroup.add(m);
+                cellParticles.push(m);
+                spawnFloatingFeedback('دخول O₂ إلى الخلية!', 'text-sky-300');
+            } else if (resType === 'GLUCOSE' && cellGlucose < 1) {
+                cellGlucose++;
+                playSound('click');
+                const g = createGasMolecule('GLUCOSE');
+                g.position.set(-2.5, -0.5, 0.3);
+                g.userData = { target: new THREE.Vector3(0.8, -0.3, 0.3), life: 1 };
+                currentGroup.add(g);
+                cellParticles.push(g);
+                spawnFloatingFeedback('دخول الكليكوز إلى الخلية!', 'text-amber-300');
+            }
+            renderStage3UI();
+        }
+
+        function triggerMitochondriaReaction(cx, cy) {
+            if (atpProduced >= targetATP) return;
+            if (cellO2 < 1 || cellGlucose < 1) {
+                playSound('error');
+                spawnFloatingFeedback('زوّد الخلية أولاً بـ O₂ والكليكوز من الدم!', 'text-rose-400', cx, cy);
+                return;
+            }
+
+            cellO2 = 0;
+            cellGlucose = 0;
+            atpProduced++;
+            limewaterTurbid = true;
+            playSound('energy');
+
+            // Clear consumed particles inside cell and emit CO2 back to blood
+            cellParticles.forEach(p => currentGroup.remove(p));
+            cellParticles = [];
+
+            const wasteCO2 = createGasMolecule('CO2');
+            wasteCO2.position.set(0.8, 0, 0.3);
+            wasteCO2.userData = { target: new THREE.Vector3(-2.8, -1.2, 0.2), life: 1 };
+            currentGroup.add(wasteCO2);
+            cellParticles.push(wasteCO2);
+
+            // Flash mitochondria
+            mitochondriaMeshes.forEach(m => {
+                m.scale.set(2.1, 1.15, 1.15);
+                setTimeout(() => m.scale.set(1.6, 0.85, 0.85), 350);
+            });
+
+            spawnFloatingFeedback('⚡ تحرير طاقة (ATP) + طرح CO₂ و H₂O!', 'text-amber-300', cx, cy);
+
+            if (atpProduced === targetATP) {
+                addScore(3);
+            }
+            renderStage3UI();
+        }
+
+        function renderStage3UI() {
+            const done = atpProduced >= targetATP;
+            document.getElementById('mission-content').innerHTML = `
+                <div class="space-y-2">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-0.5">
+                                <span class="text-xs font-extrabold text-amber-300">⚡ مصنع الطاقة الخلوي (${atpProduced}/${targetATP} دورات طاقية - 3 نقط):</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${limewaterTurbid ? 'bg-slate-200 text-slate-900 border-white' : 'bg-slate-900 text-slate-300 border-slate-600'}">
+                                    🧪 ماء الجير: ${limewaterTurbid ? 'متعكر (طرح CO₂!)' : 'صافٍ'}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-200">
+                                1) انقل <strong class="text-sky-300">O₂</strong> و<strong class="text-amber-300">الكليكوز</strong> من الدم للخلية، ثم 2) انقر على <strong class="text-orange-400">الميتوكوندري</strong> لإنجاز الأكسدة التنفسية:
+                                <span class="chem-eq text-emerald-300 text-[11px]">C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + Energy</span>
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            ${!done ? `
+                                <button onclick="supplyCellResource('O2')" ${cellO2 >= 1 ? 'disabled' : ''} class="px-2.5 py-2 rounded-xl text-xs font-bold border transition ${cellO2 >= 1 ? 'bg-emerald-950 border-emerald-600 text-emerald-300' : 'bg-sky-500/25 hover:bg-sky-500/40 border-sky-400 text-sky-200'}">
+                                    ${cellO2 >= 1 ? '✅ O₂ جاهز' : '+ تزويد O₂'}
+                                </button>
+                                <button onclick="supplyCellResource('GLUCOSE')" ${cellGlucose >= 1 ? 'disabled' : ''} class="px-2.5 py-2 rounded-xl text-xs font-bold border transition ${cellGlucose >= 1 ? 'bg-emerald-950 border-emerald-600 text-emerald-300' : 'bg-amber-500/25 hover:bg-amber-500/40 border-amber-400 text-amber-200'}">
+                                    ${cellGlucose >= 1 ? '✅ كليكوز جاهز' : '+ تزويد كليكوز'}
+                                </button>
+                                <button onclick="triggerMitochondriaReaction()" class="px-3 py-2 rounded-xl text-xs font-black transition ${(cellO2 >= 1 && cellGlucose >= 1) ? 'bg-orange-500 hover:bg-orange-400 text-slate-950 pulse-ring' : 'bg-slate-800 text-slate-400 border border-slate-700'}">
+                                    🔥 أكسدة وإنتاج الطاقة
+                                </button>
+                            ` : `
+                                <button onclick="startCheckpointQuiz2()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition pulse-emerald">
+                                    اختبر فهمك (تمرين 2) 📝
+                                </button>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function startCheckpointQuiz2() {
+            openQuiz(quizzes.cell, () => {
+                enterStage4();
+            });
+        }
+
+        // --- STAGE 4: RESPIRATORY PROTECTION & FINAL MOROCCAN EXAM ---
+        function enterStage4() {
+            playSound('success');
+            currentStage = 4;
+            updateStepDots(4);
+            document.getElementById('stage-title').textContent = 'المحطة 4: وقاية الجهاز التنفسي والفرض المحروس الشامل';
+            buildRespiratorySystemScene(true);
+
+            document.getElementById('mission-content').innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-extrabold text-rose-400 mb-1">🛡️ تحدي حماية الرئتين والاختبار الإجمالي (6 نقط):</div>
+                        <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                            تحيط بالرئتين 6 أخطار تهدد سلامة الجهاز التنفسي (القطران، أحادي أكسيد الكربون، عصية كوخ المسببة للسل، التلوث...). أجب بشكل صحيح عن أسئلة الفرض المحروس لتدمير الملوثات واستعادة نقاء الرئتين!
+                        </p>
+                    </div>
+                    <button onclick="startFinalExam()" class="shrink-0 px-5 py-3 rounded-xl bg-gradient-to-l from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-slate-950 font-black text-xs sm:text-sm transition pulse-ring">
+                        🛡️ ابدأ الفرض المحروس (6 أسئلة)
+                    </button>
+                </div>
+            `;
+        }
+
+        function startFinalExam() {
+            openQuiz(quizzes.exam, () => {
+                showFinalResults();
+            }, true);
+        }
+
+        // ==========================================
+        // QUIZ ENGINE
+        // ==========================================
+        let isFinalExamMode = false;
+
+        function openQuiz(quizArray, onComplete, finalMode = false) {
+            activeQuizList = quizArray;
+            activeQuizIndex = 0;
+            onQuizCompleteCallback = onComplete;
+            isFinalExamMode = finalMode;
+            document.getElementById('quiz-modal').classList.remove('hidden');
+            renderCurrentQuizQuestion();
+        }
+
+        function renderCurrentQuizQuestion() {
+            const q = activeQuizList[activeQuizIndex];
+            document.getElementById('quiz-badge').textContent = q.badge;
+            document.getElementById('quiz-counter').textContent = `السؤال ${activeQuizIndex + 1} / ${activeQuizList.length}`;
+            document.getElementById('quiz-question').textContent = q.question;
+
+            const docEl = document.getElementById('quiz-doc');
+            if (q.doc) {
+                docEl.innerHTML = q.doc;
+                docEl.classList.remove('hidden');
+            } else {
+                docEl.classList.add('hidden');
+            }
+
+            const expEl = document.getElementById('quiz-explanation');
+            expEl.classList.add('hidden');
+            document.getElementById('quiz-next-btn').classList.add('hidden');
+
+            const optsContainer = document.getElementById('quiz-options');
+            optsContainer.innerHTML = '';
+
+            q.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-right p-3 sm:p-3.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-sky-400/60 text-xs sm:text-sm text-slate-100 font-semibold transition flex items-center gap-3';
+                btn.innerHTML = `
+                    <span class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center text-xs font-black text-sky-300 shrink-0">${idx + 1}</span>
+                    <span class="flex-1">${optText}</span>
+                `;
+                btn.onclick = () => selectQuizAnswer(idx, btn);
+                optsContainer.appendChild(btn);
+            });
+        }
+
+        function selectQuizAnswer(selectedIndex, clickedBtn) {
+            const q = activeQuizList[activeQuizIndex];
+            const buttons = document.getElementById('quiz-options').querySelectorAll('button');
+            buttons.forEach(b => b.disabled = true);
+
+            const expEl = document.getElementById('quiz-explanation');
+            expEl.classList.remove('hidden');
+
+            if (selectedIndex === q.correct) {
+                playSound('success');
+                clickedBtn.className = 'w-full text-right p-3 sm:p-3.5 rounded-xl bg-emerald-500/25 border-2 border-emerald-400 text-xs sm:text-sm text-emerald-100 font-bold flex items-center gap-3';
+                expEl.className = 'p-3.5 rounded-xl text-xs sm:text-sm leading-relaxed mb-4 bg-emerald-950/80 border border-emerald-500/50 text-emerald-200';
+                expEl.innerHTML = `✅ <strong>إجابة صحيحة!</strong> ${q.explanation}`;
+                addScore(q.points);
+
+                if (isFinalExamMode && pollutantMeshes[activeQuizIndex]) {
+                    pollutantMeshes[activeQuizIndex].visible = false;
+                    pollutantMeshes[activeQuizIndex].userData.alive = false;
+                }
+            } else {
+                playSound('error');
+                clickedBtn.className = 'w-full text-right p-3 sm:p-3.5 rounded-xl bg-rose-500/25 border-2 border-rose-400 text-xs sm:text-sm text-rose-100 font-bold flex items-center gap-3';
+                buttons[q.correct].className = 'w-full text-right p-3 sm:p-3.5 rounded-xl bg-emerald-500/25 border-2 border-emerald-400 text-xs sm:text-sm text-emerald-100 font-bold flex items-center gap-3';
+                expEl.className = 'p-3.5 rounded-xl text-xs sm:text-sm leading-relaxed mb-4 bg-rose-950/80 border border-rose-500/50 text-rose-200';
+                expEl.innerHTML = `💡 <strong>تصحيح علمي:</strong> ${q.explanation}`;
+            }
+
+            const nextBtn = document.getElementById('quiz-next-btn');
+            nextBtn.textContent = (activeQuizIndex < activeQuizList.length - 1) ? 'السؤال التالي ⬅️' : 'إنهاء واستمرار ✅';
+            nextBtn.classList.remove('hidden');
+        }
+
+        function nextQuizQuestion() {
+            playSound('click');
+            activeQuizIndex++;
+            if (activeQuizIndex < activeQuizList.length) {
+                renderCurrentQuizQuestion();
+            } else {
+                document.getElementById('quiz-modal').classList.add('hidden');
+                if (onQuizCompleteCallback) onQuizCompleteCallback();
+            }
+        }
+
+        function toggleSummaryModal() {
+            playSound('click');
+            document.getElementById('summary-modal').classList.toggle('hidden');
+        }
+
+        function showFinalResults() {
+            playSound('energy');
+            // Clean all remaining pollutants and brighten lungs
+            pollutantMeshes.forEach(p => p.visible = false);
+            if (lungLeftMesh && lungRightMesh) {
+                lungLeftMesh.material.color.setHex(0xfb7185);
+                lungRightMesh.material.color.setHex(0xfb7185);
+            }
+
+            document.getElementById('final-score').textContent = score;
+            let mention = '';
+            let emoji = '🏆';
+            let feedback = '';
+
+            if (score >= 16) {
+                mention = 'ميزة حسن جداً! تألق علمي رائع 🌟';
+                emoji = '🏆';
+                feedback = 'تمكنت بامتياز من استيعاب بنية الجهاز التنفسي، آلية انتشار الغازات بالأسناخ الرئوية، تفاعلات الخضاب الدموي، التنفس الخلوي، وسبل وقاية الرئتين!';
+            } else if (score >= 14) {
+                mention = 'ميزة حسن! عمل جيد جداً 👏';
+                emoji = '🥇';
+                feedback = 'مستوى متميز في علوم الحياة والأرض! استوعبت المفاهيم الأساسية لدرس التنفس، ويمكنك مراجعة الملخص للوصول للعلامة الكاملة 20/20.';
+            } else if (score >= 10) {
+                mention = 'ميزة مستحسن / متوسط 👍';
+                emoji = '🥈';
+                feedback = 'مجهود طيب! ننصحك بالاطلاع على "ملخص الدرس" لمراجعة معادلة الخضاب الدموي ومبدأ الضغط الجزيئي ثم إعادة المحاولة لتحسين نقطتك.';
+            } else {
+                mention = 'يحتاج إلى دعم ومراجعة 💪';
+                emoji = '📘';
+                feedback = 'لا بأس! التعلم بالتجربة هو سر النجاح. افتح بطاقة الملخص الشامل لقراءة القواعد الأساسية ثم أعد الرحلة لتحصل على ميزة مشرفة.';
+            }
+
+            document.getElementById('result-emoji').textContent = emoji;
+            document.getElementById('result-mention').textContent = mention;
+            document.getElementById('result-feedback').textContent = feedback;
+            document.getElementById('result-screen').classList.remove('hidden');
+        }
+
+        function restartGame() {
+            playSound('click');
+            document.getElementById('result-screen').classList.add('hidden');
+            score = 0;
+            document.getElementById('score-val').textContent = '0';
+            enterStage1();
+        }
+
+        // ==========================================
+        // MAIN ANIMATION LOOP
+        // ==========================================
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const elapsed = clock.getElapsedTime();
+
+            // Smooth camera orbit interpolation
+            if (currentStage === 0) {
+                targetSpherical.theta += dt * 0.25;
+            }
+            camSpherical.radius += (targetSpherical.radius - camSpherical.radius) * 0.1;
+            camSpherical.theta += (targetSpherical.theta - camSpherical.theta) * 0.1;
+            camSpherical.phi += (targetSpherical.phi - camSpherical.phi) * 0.1;
+
+            camera.position.x = camLookAt.x + camSpherical.radius * Math.sin(camSpherical.phi) * Math.sin(camSpherical.theta);
+            camera.position.y = camLookAt.y + camSpherical.radius * Math.cos(camSpherical.phi);
+            camera.position.z = camLookAt.z + camSpherical.radius * Math.sin(camSpherical.phi) * Math.cos(camSpherical.theta);
+            camera.lookAt(camLookAt);
+
+            // Stage 0, 1, 4: Breathing Lungs & Diaphragm animation
+            if (lungLeftMesh && lungRightMesh) {
+                let breathFactor = Math.sin(elapsed * breathSpeed); // -1 to 1
+                if (manualBreathMode === 'inhale') breathFactor = 1;
+                else if (manualBreathMode === 'exhale') breathFactor = -1;
+
+                const sX = 0.92 + breathFactor * 0.08;
+                const sY = 1.55 + breathFactor * 0.1;
+                const sZ = 0.78 + breathFactor * 0.09;
+                lungLeftMesh.scale.set(sX, sY, sZ);
+                lungRightMesh.scale.set(sX, sY, sZ);
+
+                if (diaphragmMesh) {
+                    diaphragmMesh.position.y = -2.55 - breathFactor * 0.28;
+                }
+            }
+
+            // Stage 4: Pollutant clouds & shield
+            if (pollutantMeshes.length > 0) {
+                pollutantMeshes.forEach((p, idx) => {
+                    if (!p.userData.alive) return;
+                    const a = p.userData.angle + elapsed * 0.45;
+                    p.position.x = Math.cos(a) * 4.1;
+                    p.position.z = Math.sin(a) * 3.1;
+                    p.position.y = p.userData.baseY + Math.sin(elapsed * 2 + idx) * 0.25;
+                    p.rotation.y += dt;
+                });
+                if (shieldMesh) {
+                    shieldMesh.rotation.y -= dt * 0.2;
+                }
+            }
+
+            // Stage 2: Alveolus RBC flow & Gas molecule diffusion
+            if (currentStage === 2) {
+                const oxygenationRatio = o2Diffused / targetExchange;
+                rbcList.forEach(rbc => {
+                    rbc.userData.t = (rbc.userData.t + dt * 0.11) % 1;
+                    const pt = rbc.userData.curve.getPointAt(rbc.userData.t);
+                    rbc.position.copy(pt);
+                    rbc.rotation.z = Math.sin(elapsed * 2 + rbc.userData.t * 6) * 0.3;
+
+                    // Transition from dark venous blood (left, t < 0.5) to bright arterial red (right, t >= 0.5)
+                    if (rbc.userData.t < 0.45) {
+                        rbc.material.color.setHex(0x581c87); // Dark deoxygenated
+                    } else {
+                        // Bright crimson if oxygenated!
+                        const brightColor = new THREE.Color(0x581c87).lerp(new THREE.Color(0xff113b), Math.max(0.25, oxygenationRatio));
+                        rbc.material.color.copy(brightColor);
+                    }
+                });
+
+                alveolusMolecules.forEach((mol, idx) => {
+                    if (mol.userData.diffused) {
+                        mol.position.lerp(mol.userData.targetPos, 0.07);
+                    } else {
+                        mol.position.y = mol.userData.basePos.y + Math.sin(elapsed * 2.8 + idx) * 0.12;
+                        mol.rotation.y += dt * 1.4;
+                    }
+                });
+            }
+
+            // Stage 3: Cellular Respiration animations
+            if (currentStage === 3) {
+                rbcList.forEach(rbc => {
+                    rbc.userData.t = (rbc.userData.t + dt * 0.12) % 1;
+                    const pt = rbc.userData.curve.getPointAt(rbc.userData.t);
+                    rbc.position.copy(pt);
+                    if (rbc.userData.t < 0.5) {
+                        rbc.material.color.setHex(0xff113b); // Arterial entering organ
+                    } else {
+                        rbc.material.color.setHex(0x6b21a8); // Venous leaving organ
+                    }
+                });
+
+                mitochondriaMeshes.forEach((m, i) => {
+                    m.position.y += Math.sin(elapsed * 3 + i) * 0.002;
+                });
+
+                cellParticles.forEach(p => {
+                    if (p.userData.target) {
+                        p.position.lerp(p.userData.target, 0.08);
+                        p.rotation.y += dt * 2;
+                    }
+                });
+            }
+
+            update3DLabels();
+            renderer.render(scene, camera);
+        }
+
+        // Boot 3D on load
+        window.addEventListener('DOMContentLoaded', initThree);
+    </script>
+</body>
+</html>
